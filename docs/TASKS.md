@@ -5,7 +5,7 @@
 > **Convenção de ID:** itens abertos usam `LIB-##`. Itens concluídos ficam como
 > checklist histórica, sem ID.
 
-Última revisão: **2026-12-07** — `LIB-51` (chave de IA da organização, 1.24.0).
+Última revisão: **2026-12-07** — `LIB-52` (marca da última chave, 1.24.1).
 
 > O backlog abaixo foi escrito na 1.12.0; o que entrou depois está nas seções por
 > versão no fim e no [`../CHANGELOG.md`](../CHANGELOG.md), o histórico canônico
@@ -465,3 +465,8 @@
       quando a requisição usou a chave da organização. Provado com a api-key do Talk contra o AdminCenter
       local: organização com chave → a chave dela e a marca; sem chave, não vinculada ao produto e sem
       usuário → o `padrao`, sem marca.
+- [x] **LIB-52** — (07/12/2026, **1.24.1**, `ST-126`) A marca `usando_chave_da_organizacao()` passou a valer
+      para a **última** chave entregue no contexto: `chave_de_ia` a liga com a chave da organização e a
+      desliga ao devolver o `padrao`. Na 1.24.0 ela só ligava — achado no teste do Forge, que chama a IA de
+      várias organizações e sem organização no mesmo processo. Provado com a api-key do Forge contra o
+      AdminCenter local (`FG-126`).

@@ -1,13 +1,13 @@
 # SDD — automaxia-shared-utils
 
-> Desenho interno da lib `automaxia_utils` **1.24.0**.
+> Desenho interno da lib `automaxia_utils` **1.24.1**.
 > Requisitos: [SPEC.md](SPEC.md) · Backlog: [TASKS.md](TASKS.md) ·
 > Histórico: [`../CHANGELOG.md`](../CHANGELOG.md)
 > Contratos transversais: [`../../../docs/SDD.md`](../../../docs/SDD.md) — **não
 > repetidos aqui** (JWT, cofre, auto-registro, silo `mode`, linha do tempo §5.6,
 > fluxos §5.11, produtos derivados §5.12).
 
-Última revisão: **2026-12-07** — `chave_de_ia` (1.24.0, `LIB-51`): §2, §3 e §4.9.
+Última revisão: **2026-12-07** — `chave_de_ia` (1.24.0, `LIB-51`) e a marca da última chave (1.24.1, `LIB-52`): §2, §3 e §4.9.
 
 > O desenho base é o da 1.12.0. A única mudança estrutural depois dele foi na
 > 1.19.0: estado de contexto passou a viver em `ContextVar`, não só em
@@ -384,13 +384,16 @@ nó de agente do FlowRunner ──► admin.verificar_teto_ia() ──► TetoDe
 chave_de_ia("openai", padrao=K_produto)
    └─ org do ContextVar do usuário? não ──► K_produto
         └─ admin.chave_ia(org) [cache 5 min] ──► GET /ia/chave (api-key do produto)
-              chave? ──► marca a requisição (ContextVar) e devolve a chave da organização
-              null / 404 / erro ──► K_produto
+              chave? ──► marca = True e devolve a chave da organização
+              null / 404 / erro ──► marca = False e devolve K_produto
+   (sem organização: marca = False e K_produto)
 track_token_usage ──► requisição marcada? ──► metadata.chave_ia = 'organizacao'
 ```
 
 - **Fail-open**: AdminCenter fora, rota antiga ou produto sem vínculo com a organização → `padrao`; a
   IA nunca para por isso. O "não tem" também fica 5 min no cache — trocar a chave na tela leva até 5 min.
+- A marca é da **última** chave entregue no contexto (1.24.1): na 1.24.0 ela só ligava, e uma chamada com a
+  chave do produto depois de uma com a da organização saía marcada — fora da cobrança sem o cliente ter pago.
 - A marca vive no contexto da requisição: o cliente do LLM e o `track_token_usage` precisam rodar no
   mesmo contexto (ou num `copy_context`/`to_thread`). `threading.Thread` à mão não tem o usuário e usa
   o `padrao`.

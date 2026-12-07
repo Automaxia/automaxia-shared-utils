@@ -2,7 +2,7 @@
 Automaxia Utils - Pacote compartilhado
 """
 
-__version__ = "1.24.0"
+__version__ = "1.24.1"
 __author__ = "Automaxia"
 
 # Importar de admin_center

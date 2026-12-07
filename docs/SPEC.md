@@ -15,7 +15,7 @@ os dois andam juntos; ao subir a versão, mexa nos dois. Histórico em
 produto filho com a chave do pai), `0078` (consumo de IA na organização do
 usuário) e `0079` (teto mensal de IA). Com AdminCenter anterior a cada uma, o
 campo correspondente chega vazio ou a escrita é recusada no envelope.
-Última revisão: **2026-12-07** — `chave_de_ia` (1.24.0, `LIB-51`).
+Última revisão: **2026-12-07** — `chave_de_ia` (1.24.0, `LIB-51`); marca da última chave (1.24.1, `LIB-52`).
 
 > ⚠️ Publicar **não** é o mesmo que chegar no pod. A camada do pip é chaveada
 > pelo `requirements.txt`, que não muda quando a lib muda (`ST-11`/`LIB-03`);
@@ -601,6 +601,7 @@ RATE_LIMIT_REDIS_URL=              # cai para REDIS_URL; sem nenhum, conta por w
 | v1.13.0 | `fastapi` e `python-jose` declarados como extras (CI da lib passa) |
 | v1.14.0 *(2026-08-26)* | Sincronização com a `infrabalance-shared-utils` 2.9.0: gate de produto voltou a funcionar (`ADMIN_CENTER_PRODUCT_SLUG`), auth em dev deixa de bater em produção, `ResolvedConnection` cobre `rest`/`arcgis`/`databricks` e os campos da migration 0042, `log_min_level`, desmembramento do `context` do log, guardas de `has_logging_identity()`, descoberta de `product_id`/`environment_id` por slug, `log_process(execution_id=…)`. Detalhes em [`../CHANGELOG.md`](../CHANGELOG.md). |
 | v1.15.0 *(2026-08-31)* | **Execução observável**: `agent_step`/`execution_scope`/`log_step` gravam a linha do tempo de dentro de uma execução (`execution_steps`, migration 0044), com o modelo EFETIVO por etapa; `log_process` ganha `agent_slug`/`area_agent_slug`/`connection_id` (migration 0043) resolvendo pelo mesmo cache do token tracking; passos vão num POST só. Detalhes em [`../CHANGELOG.md`](../CHANGELOG.md). |
+| **v1.24.1** *(2026-12-07)* | **Marca da chave sem vazar**: `chave_de_ia` define a marca a cada chamada (a da organização liga, o `padrao` desliga). Na 1.24.0 ela só ligava, e uma chamada com a chave do produto depois de uma com a da organização saía da cobrança (`LIB-52`) |
 | **v1.24.0** *(2026-12-07)* | **Chave de IA da organização**: `chave_de_ia(provedor, padrao)` devolve a chave cadastrada pela organização do usuário da requisição (`GET /ia/chave`, cache de 5 min, fail-open) e marca o consumo (`metadata.chave_ia = 'organizacao'`) para sair da cobrança (`LIB-51`, `ST-125`) |
 | **v1.23.1** *(2026-11-17)* | **Rate limit sem brecha**: a `X-API-Key` deixou de ser identidade do `RateLimitMiddleware` (não era validada — chave aleatória por requisição dava cota nova a cada vez); conta pelo JWT conferido ou pelo IP. Membro único no sorted set do Redis (`LIB-49`). |
 | **v1.23.0** *(2026-11-03)* | **Um run de job = uma linha**: `log_process` do próprio job dentro do handler é absorvido no run (sem `started` órfão nem `completed` duplicado no faturamento) e a saída vai no `/finish`; horários do `log_process` em UTC com fuso (`LIB-48`). |

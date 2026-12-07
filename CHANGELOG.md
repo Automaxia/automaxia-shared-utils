@@ -8,6 +8,15 @@ Histórico anterior à 1.13.0 está na tabela de versões de
 
 ---
 
+## [1.24.1] — 2026-12-07
+
+Responsável técnico: Wesley Romualdo da Silva
+
+### Corrigido
+- A marca de "chave da organização" (`usando_chave_da_organizacao`) vale para a última chave entregue no
+  contexto: `chave_de_ia` a desliga ao devolver o `padrao`. Na 1.24.0 ela só ligava, e uma chamada com a
+  chave do produto depois de uma com a da organização saía marcada — fora da cobrança (`LIB-52`).
+
 ## [1.24.0] — 2026-12-07
 
 Responsável técnico: Wesley Romualdo da Silva

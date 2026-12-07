@@ -1,4 +1,4 @@
-"""Chave de IA da organização (1.24.0, LIB-50 / ST-124).
+"""Chave de IA da organização (1.24.0, LIB-51 / ST-125).
 
 A chave do provedor de IA era UMA por produto (`OPENAI_API_KEY` nas variáveis
 do ambiente) — a da Automaxia, usada para todos os clientes. Desde a 0083 do
@@ -68,16 +68,17 @@ def chave_de_ia(provedor: str = "openai", padrao: Optional[str] = None,
     from .usuario import usuario_da_requisicao
 
     org = organization_id or usuario_da_requisicao()[1]
-    if not org:
-        return padrao
-    try:
-        chave = get_admin_center_service().chave_ia(str(org), provedor)
-    except Exception:  # noqa: BLE001 — fail-open
-        chave = None
-    if chave:
-        _chave_da_organizacao.set(True)
-        return chave
-    return padrao
+    chave = None
+    if org:
+        try:
+            chave = get_admin_center_service().chave_ia(str(org), provedor)
+        except Exception:  # noqa: BLE001 — fail-open
+            chave = None
+    # A marca vale para a ÚLTIMA chave entregue neste contexto (1.24.1): uma chamada
+    # com a chave do produto depois de uma com a da organização não pode sair marcada
+    # — sairia da cobrança sem ter sido paga pelo cliente.
+    _chave_da_organizacao.set(bool(chave))
+    return chave or padrao
 
 
 __all__ = ["chave_de_ia", "usando_chave_da_organizacao", "limpar_cache"]
