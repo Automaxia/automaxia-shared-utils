@@ -143,6 +143,8 @@ class AdminCenterEndpoints:
     """Endpoints do Admin Center API"""
     TOKEN_USAGE = "/token-usage/"
     CONSUMO_IA_SITUACAO = "/billing/consumo-ia/situacao"
+    #: Chave de IA da organizacao (1.24.0, ST-124). So api-key de produto visivel a ela.
+    CHAVE_IA = "/ia/chave"
     LOG_EXECUTION = "/logs/execution"
     LOG_APPLICATION = "/logs/application"
     LOG_PROCESS = "/logs/process"
@@ -893,6 +895,12 @@ class AdminCenterService:
             agent_id = self.resolve_agent_id(etapa_slug, pid)
         if not area_agent_id and (area_agent_slug or '').strip():
             area_agent_id = self.resolve_agent_id(area_agent_slug.strip(), pid)
+
+        # 1.24.0 (ST-124): chamada feita com a chave de IA da propria organizacao
+        # sai marcada — o AdminCenter a tira da cobranca de IA.
+        from .chave_ia import usando_chave_da_organizacao
+        if usando_chave_da_organizacao():
+            metadata = {**(metadata or {}), "chave_ia": "organizacao"}
 
         payload = {
             "product_id": pid,
@@ -1889,6 +1897,32 @@ class AdminCenterService:
         sit = self.situacao_consumo_ia(organization_id, product_id)
         if sit and sit.get("bloqueado"):
             raise TetoDeIaAtingido(sit.get("mensagem") or "Limite mensal de IA atingido.", sit)
+
+    def chave_ia(self, organization_id: str, provedor: str = "openai") -> Optional[str]:
+        """Chave de IA cadastrada pela organizacao (0083 do AdminCenter), ou None.
+
+        Cache de 5 min por (organizacao, provedor), inclusive do "nao tem".
+        Fail-open: AdminCenter fora, rota antiga ou produto sem acesso → None, e
+        quem chamou segue com a chave padrao do produto. Use `chave_de_ia(...)`,
+        que pega a organizacao do usuario da requisicao e marca o consumo."""
+        if not self.config.enabled or not organization_id:
+            return None
+        from .chave_ia import do_cache, guardar
+        chave_cache = (str(organization_id), provedor)
+        achou, valor = do_cache(chave_cache)
+        if achou:
+            return valor
+        try:
+            resposta = self._make_request("GET", AdminCenterEndpoints.CHAVE_IA,
+                                          params={"organization_id": str(organization_id),
+                                                  "provedor": provedor})
+            dados = resposta.get("data") if isinstance(resposta, dict) else None
+            valor = (dados or {}).get("chave") or None
+        except Exception as exc:  # fail-open: sem chave da organizacao, vale a do produto
+            self.logger.warning(f"Chave de IA: consulta falhou, seguindo com a chave do produto: {type(exc).__name__}")
+            valor = None
+        guardar(chave_cache, valor)
+        return valor
 
     # ------------------------------------------------------------------
     # RBAC por perfil (role_agents / role_connections, migration 0037)

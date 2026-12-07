@@ -1,38 +1,19 @@
 # SDD — automaxia-shared-utils
 
-> Desenho interno da lib `automaxia_utils` **1.23.1**.
+> Desenho interno da lib `automaxia_utils` **1.24.0**.
 > Requisitos: [SPEC.md](SPEC.md) · Backlog: [TASKS.md](TASKS.md) ·
 > Histórico: [`../CHANGELOG.md`](../CHANGELOG.md)
 > Contratos transversais: [`../../../docs/SDD.md`](../../../docs/SDD.md) — **não
 > repetidos aqui** (JWT, cofre, auto-registro, silo `mode`, linha do tempo §5.6,
 > fluxos §5.11, produtos derivados §5.12).
 
-Última revisão: **2026-11-17** · lib **1.23.1** (rate limit sem a `X-API-Key` na identidade, `LIB-49`, §4.7) · antes, **2026-10-27** · lib **1.22.0** (dono do consumo de IA e teto mensal de IA, `LIB-46`/`LIB-47`, §4.8 e D-20); a 1.21.0 no mesmo dia (rate limit, §4.7, D-19);
-antes, no mesmo dia, a **1.20.1 publicada** (`e7efd42`, tag `v1.20.1`) — entrada opcional em ferramenta (1.20.0, §4.6) e o cron do `JobRunner`
-lido no padrão (1.20.1, §4.4, D-17). Antes, 28/09/2026 (1.19.0, `2d3a4bf`).
+Última revisão: **2026-12-07** — `chave_de_ia` (1.24.0, `LIB-51`): §2, §3 e §4.9.
 
-> O desenho descrito aqui é o mesmo desde a 1.12.0; o que entrou depois foram
-> capacidades novas sobre ele:
->
-> - **1.15.0/1.15.1** — linha do tempo de execução (`agent_step`/`log_step`/
->   `execution_scope`, contrato em §5.6 do ecossistema) e o batch worker
->   inspecionando o **envelope** da resposta (recusa de escrita viaja dentro de
->   um HTTP `201`).
-> - **1.16.0/1.17.0** — engine `bigquery` no cofre e `sql_allowlist` (verificação
->   de SQL contra `allowed_tables`, fail-closed).
-> - **1.18.0** — `ResolvedConnection.metrics` (camada semântica, §5.8 do
->   ecossistema). Só um campo a mais no DTO; nenhum desenho novo.
-> - **1.19.0** — **produto em escopo** (`product_scope`, §4.5) e o **motor de
->   fluxos** `automaxia_utils.flows` (§4.6). Foi a primeira mudança de desenho
->   desde a 1.12.0: estado de contexto passou a viver em `ContextVar`, não só em
->   thread-local, para atravessar os ramos paralelos do runner.
-> - **1.20.0** — `opcionais=` na ferramenta (§4.6); o resto do motor igual.
-> - **1.20.1** — `gatilho_cron`: o `JobRunner` monta o gatilho do APScheduler
->   com o dia da semana em nomes (§4.4, D-17).
-> - **1.20.2** — o dia da semana vira sempre lista explícita (`0-2` não vira mais
->   `sun-tue`), com teste contra o croniter.
->
-> Detalhe de cada versão em [`../CHANGELOG.md`](../CHANGELOG.md).
+> O desenho base é o da 1.12.0. A única mudança estrutural depois dele foi na
+> 1.19.0: estado de contexto passou a viver em `ContextVar`, não só em
+> thread-local, para atravessar os ramos paralelos do `FlowRunner` (§3). O resto
+> são capacidades sobre o mesmo desenho, cada uma marcada abaixo com a versão em
+> que entrou. Detalhe de cada versão em [`../CHANGELOG.md`](../CHANGELOG.md).
 
 ---
 
@@ -58,7 +39,7 @@ dependencies de permissão negam com 503 quando não conseguem decidir. Preferir
 |---|---|---|
 | `admin_center/service.py` | Fachada do control plane: config, JWT, fila de logs, prompts, tokens, variáveis, secrets | `requests` |
 | `admin_center/connections.py` | Broker do cofre: `ResolvedConnection` (+ `allowed_tables`, `metrics`) + cache + túnel; BigQuery (`build_bigquery_client`) | lazy: `psycopg2`, `sqlalchemy`, `sshtunnel`, `google-cloud-bigquery` |
-| `admin_center/jobs.py` | `JobRunner`: WS + listener HMAC + APScheduler + run lifecycle; modo `produtos_filhos` (1.19.0); `gatilho_cron` (1.20.1) | lazy: `apscheduler`, `croniter`, `aiohttp` |
+| `admin_center/jobs.py` | `JobRunner`: listener HTTP com HMAC (`http.server` da biblioteca padrão) + APScheduler + polling opcional + run lifecycle; modo `produtos_filhos` (1.19.0); `gatilho_cron` (1.20.1) | lazy: `apscheduler` |
 | `auth/middleware.py` | Validação de JWT + RBAC + gate de produto | **FastAPI** (opcional) |
 | `registration/client.py` | Manifest (+ `tools`/`flow_entrypoints`, 1.19.0), `POST /product/register`, heartbeat daemon | `requests` |
 | `migrations/runner.py` | `alembic upgrade` com retry | **alembic** (opcional) |
@@ -66,11 +47,14 @@ dependencies de permissão negam com 503 quando não conseguem decidir. Preferir
 | `sql_allowlist.py` | `verificar_sql`/`tabelas_referenciadas`/`filtrar_tabelas` contra a allowlist da conexão (1.17.0) | `sqlglot` (core) |
 | `admin_center/usuario.py` | Usuário da requisição (`ContextVar`), marcado pelo `validate_token` e lido pelo `track_token_usage` (1.22.0) | nenhuma |
 | `admin_center/teto_ia.py` | `TetoDeIaAtingido` + cache de 60 s da situação do teto (1.22.0) | nenhuma |
+| `admin_center/chave_ia.py` | `chave_de_ia` (chave de IA da organização do usuário, ou o padrão) + marca da requisição lida pelo `track_token_usage` (1.24.0) | nenhuma |
 | `rate_limit.py` | `RateLimitMiddleware` + `Limite`: janela deslizante por chamador (1.21.0); `TetoDeIaMiddleware` (1.22.0) | **Starlette** (opcional); lazy: `redis`, `jose` ou `jwt` |
 | `flows/runner.py` | `FlowRunner`, `RegistroDeFerramentas`, `validar_fluxo` (1.19.0) | nenhuma — recebe o `AdminCenterService` e o LLM por injeção |
 
-Nenhum módulo importa outro fora de `admin_center` ↔ `jobs` (run context) — é o
-que mantém o pacote utilizável em pedaços. O `flows` segue a regra: não importa
+Os imports entre módulos são poucos e todos **dentro da função** (lazy), o que
+mantém o pacote utilizável em pedaços: `service` ↔ `jobs` (run context),
+`auth/middleware` → `admin_center.usuario` (marca o dono do consumo, 1.22.0) e o
+`TetoDeIaMiddleware` → `admin_center.service` (consulta do teto, 1.22.0). O `flows` não importa
 `admin_center`; usa só a interface do objeto `admin` que recebe
 (`get_effective_prompt`, `track_token_usage`, `agent_step`, `execution_scope`,
 `_produto_efetivo`). Com `admin=None` ele roda sem telemetria nem IA (útil em
@@ -84,21 +68,32 @@ Este é o ponto mais delicado da lib: ela mantém **estado de processo**.
 
 | Estado | Onde | Proteção | TTL |
 |---|---|---|---|
-| Singleton do serviço | `get_admin_center_service()` | `_lock` | processo |
-| JWT | `AdminCenterService` | `_token_lock` | ~55 min (renova proativo; imediato em 401) |
+| Singleton do serviço | `get_admin_center_service()` | `_instance_lock` | processo |
+| JWT | `AdminCenterService.access_token` | — | sem renovação proativa: renova uma vez ao receber 401 (§3, circuit breaker) |
 | Fila de telemetria | `queue.Queue` + worker daemon | thread-safe | lote de 50 ou 2 s |
 | Conexões resolvidas | `ConnectionResolver` | lock interno | `expires_at` do servidor (~5 min) |
 | Permissões do usuário | `_PERMISSION_CACHE` | — | **60 s** |
+| Agentes/conexões liberados ao perfil | `_allowed_agents_cache` / `_allowed_conns_cache`, por token | lock próprio | **60 s** |
 | Preço de modelo | `HybridTokenCounter` | `_price_cache_lock` | processo |
-| Modelo efetivo por agente | serviço | — | processo (`invalidate_effective_model_cache`) |
+| Modelo efetivo por agente | `_effective_model_cache` | `_cache_lock` | processo (`invalidate_effective_model_cache`); a negativa vale **300 s** |
 | Run context (job) | thread-local | por thread | duração do run |
 | Produto em escopo (1.19.0) | `_product_scope` (`ContextVar`) | por contexto | bloco `product_scope` |
 | Execução em curso | `_exec_scope` (`ContextVar`, 1.19.0) + `_step_local` (thread-local) | lock na sequência | bloco `execution_scope` |
 | Agente da requisição | `_agente_da_requisicao` (`ContextVar`) | por contexto | `definir_agente` / `agente_em_uso` |
+| Usuário da requisição (1.22.0) | `admin_center/usuario.py` (`ContextVar`) | por contexto | requisição (marcado pelo `validate_token`) |
+| Situação do teto de IA (1.22.0) | `teto_ia._cache`, por organização/produto | `_trava` | **60 s**, inclusive o `None` da falha |
+| Chave de IA da organização (1.24.0) | `chave_ia._cache`, por (organização, provedor) | `_trava` | **5 min**, inclusive o "não tem" e a falha |
+| Usou a chave da organização? (1.24.0) | `chave_ia._chave_da_organizacao` (`ContextVar`) | por contexto | requisição |
+| Contagem do rate limit (1.21.0) | Redis ou buckets em memória do middleware | `asyncio.Lock` | janela de 1 min |
+
+`get_variable`, `get_secret`, `get_prompt*` e `get_effective_prompt` **não têm
+cache**: cada chamada é uma ida ao AdminCenter. O cache do effective-prompt é só o
+do modelo/agente usado pelo tracking (linha acima).
 
 **Threads vivas num produto típico:** main (FastAPI) · batch worker · heartbeat ·
-listener HTTP do JobRunner · loop WS · APScheduler · uma thread por run · no
-`FlowRunner`, até `paralelo` (padrão 4) threads por execução com ramos paralelos.
+listener HTTP do JobRunner · polling do JobRunner (só com `with_polling=True`) ·
+APScheduler · uma thread por run · no `FlowRunner`, até `paralelo` (padrão 4)
+threads por execução com ramos paralelos.
 
 **Thread-local × `ContextVar`.** O run context do job e a correlação antiga
 (`_step_local`) são thread-local; tudo o que o `FlowRunner` precisa levar para
@@ -110,9 +105,15 @@ para o mesmo `_EscopoExecucao`), por isso o lock. ⚠️ Quem despacha thread po
 conta própria (ex.: `ThreadPoolExecutor` no produto) precisa copiar o contexto
 do mesmo jeito, ou perde escopo de produto e de execução.
 
-**Circuit breaker de auth** (`_open_auth_circuit`): sequência de falhas na troca
-de API key por JWT abre o circuito e para de tentar por uma janela — sem isso, um
-AdminCenter fora do ar vira tempestade de retry vinda de todos os produtos.
+**Renovação do JWT e circuit breaker** (`_make_request` / `_open_auth_circuit`):
+o token obtido com a API key não é renovado por relógio. Um 401 faz **uma**
+renovação e repete a chamada; se o 401 persistir (assinatura inválida — ex.:
+`SECRET_KEY` divergente entre réplicas do admincenter-api, em que renovar não
+adianta), o circuito abre e os envios são descartados sem tocar a rede por uma
+janela que cresce 30 s, 60 s, 120 s… até 5 min, zerando no primeiro sucesso. Sem
+isso, o erro vira tempestade de auth+retry vinda de todos os produtos. 5xx e erro
+de conexão têm outro caminho: até `max_retries` (2) novas tentativas com espera
+de 1 s e 2 s.
 
 ---
 
@@ -164,8 +165,9 @@ seguinte (ou em `force_refresh=True`).
 
 ```
 painel "Rodar agora"
-  ├─ WS  job.run_now (canal principal)
-  └─ webhook HMAC POST :8001/control (fallback)
+  ├─ webhook HMAC POST :8001/control  (canal principal; X-AdminCenter-Signature)
+  │     eventos: job.run_now · job.paused/resumed/config_changed → reload_jobs · job.cancel_run
+  └─ polling GET /agent/job a cada 60 s (só com start(with_polling=True); acha o force_run_at)
         └─ run_job(existing_run_id?)
              POST /agent/job/{id}/run → run_id
              thread do handler ── report_progress ──▶ PATCH …/progress
@@ -376,6 +378,25 @@ nó de agente do FlowRunner ──► admin.verificar_teto_ia() ──► TetoDe
   por processo.
 - Contrato do lado servidor e lacunas conhecidas no [SDD do ecossistema §5.16](../../../docs/SDD.md).
 
+### 4.9 Chave de IA da organização (1.24.0)
+
+```
+chave_de_ia("openai", padrao=K_produto)
+   └─ org do ContextVar do usuário? não ──► K_produto
+        └─ admin.chave_ia(org) [cache 5 min] ──► GET /ia/chave (api-key do produto)
+              chave? ──► marca a requisição (ContextVar) e devolve a chave da organização
+              null / 404 / erro ──► K_produto
+track_token_usage ──► requisição marcada? ──► metadata.chave_ia = 'organizacao'
+```
+
+- **Fail-open**: AdminCenter fora, rota antiga ou produto sem vínculo com a organização → `padrao`; a
+  IA nunca para por isso. O "não tem" também fica 5 min no cache — trocar a chave na tela leva até 5 min.
+- A marca vive no contexto da requisição: o cliente do LLM e o `track_token_usage` precisam rodar no
+  mesmo contexto (ou num `copy_context`/`to_thread`). `threading.Thread` à mão não tem o usuário e usa
+  o `padrao`.
+- A chave decifrada só fica na memória do processo (cache). Contrato no
+  [SDD do ecossistema §5.17](../../../docs/SDD.md).
+
 ---
 
 ## 5. Decisões de design
@@ -399,9 +420,9 @@ nó de agente do FlowRunner ──► admin.verificar_teto_ia() ──► TetoDe
 | D-15 | Falha de nó vira **resultado**, não exceção (1.19.0) | quem chama precisa fechar o run faturado e mostrar o rastro até o nó que falhou |
 | D-16 | `sql_allowlist` **fail-closed** (1.17.0) | SQL que o `sqlglot` não consegue ler é recusado — "não sei, então não", como D-04 |
 | D-17 | Cron do job é o **padrão** (o do croniter do AdminCenter), convertido para o APScheduler com o dia da semana em **nomes** (1.20.1) | quem mostra o próximo horário (AdminCenter) e quem dispara (lib) precisam ler a mesma expressão do mesmo jeito; com nomes não há numeração para divergir |
+| D-18 | Entrada opcional **declarada na ferramenta**, não descoberta pela validação (1.20.0) | quem sabe se a função tem padrão é a ferramenta; o Forge mantinha uma lista paralela (`OPCIONAIS`) que podia divergir do código |
 | D-19 | Rate limit **fail-open** e com cota por grupo de rota, não por caminho (1.21.0) | o limitador protege o produto e não pode derrubá-lo; contar por caminho exato deixa rota com id na URL sem limite efetivo, e uma cota única faria o polling de uma tela gastar a cota da rota de LLM |
 | D-20 | Teto de IA conferido **na porta da rota** (middleware) e no **nó do fluxo**, não no `get_effective_prompt` (1.22.0) | o `get_effective_prompt` também roda depois da chamada (resolução do modelo no tracking) e os satélites o envolvem em `try/except` que tratam falha como "IA não configurada" — o bloqueio sumiria ou viraria outra mensagem |
-| D-18 | Entrada opcional **declarada na ferramenta**, não descoberta pela validação (1.20.0) | quem sabe se a função tem padrão é a ferramenta; o Forge mantinha uma lista paralela (`OPCIONAIS`) que podia divergir do código |
 
 ---
 
@@ -418,9 +439,12 @@ nó de agente do FlowRunner ──► admin.verificar_teto_ia() ──► TetoDe
   produto de subir com uma versão antiga da lib. O sintoma é sempre indireto
   (falta um símbolo, um campo não viaja); confira `automaxia_utils.__version__`
   **no pod**.
-- **Contrato sem versão** — a lib fala com `/agent/*`, `/auth/*`, `/log/*`,
-  `/prompt/*`, `/database-connection/*`, `/product/*`. Mudança incompatível
-  nesses endpoints é uma quebra silenciosa.
+- **Contrato sem versão** — a lib fala com `/auth/*`, `/agent/*` (jobs e RBAC),
+  `/logs/*`, `/token-usage/`, `/billing/consumo-ia/situacao`, `/prompt/*`,
+  `/secret/decrypt`, `/environment/*`, `/ai-model/*`, `/database-connection/*` e
+  `/product/*` (constantes em `AdminCenterEndpoints`, `jobs._Endpoints` e
+  `registration/client.py`). Mudança incompatível nesses endpoints é uma quebra
+  silenciosa.
 - **`SECRET_KEY` única** — rotação exige troca simultânea em toda a frota.
 - **Contexto que não atravessa thread** (1.19.0) — produto em escopo e execução
   vivem em `ContextVar`; thread aberta pelo produto sem `copy_context()` grava

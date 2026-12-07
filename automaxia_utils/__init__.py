@@ -2,7 +2,7 @@
 Automaxia Utils - Pacote compartilhado
 """
 
-__version__ = "1.23.1"
+__version__ = "1.24.0"
 __author__ = "Automaxia"
 
 # Importar de admin_center
@@ -23,6 +23,8 @@ from .admin_center import (
 # Teto mensal de IA e dono do consumo (1.22.0)
 from .admin_center.teto_ia import TetoDeIaAtingido
 from .admin_center.usuario import definir_usuario_da_requisicao, usuario_da_requisicao
+# Chave de IA da organizacao (1.24.0)
+from .admin_center.chave_ia import chave_de_ia, usando_chave_da_organizacao
 
 # Importar de token_tracking
 from .token_tracking import (
@@ -127,6 +129,8 @@ __all__ = [
     "TetoDeIaAtingido",
     "definir_usuario_da_requisicao",
     "usuario_da_requisicao",
+    # Chave de IA da organizacao (1.24.0)
+    "chave_de_ia", "usando_chave_da_organizacao",
 
     # Token Tracking
     "track_api_response",

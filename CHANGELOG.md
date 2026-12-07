@@ -8,6 +8,20 @@ Histórico anterior à 1.13.0 está na tabela de versões de
 
 ---
 
+## [1.24.0] — 2026-12-07
+
+Responsável técnico: Wesley Romualdo da Silva
+
+### Adicionado
+- `chave_de_ia(provedor="openai", padrao=None)`: a chave de IA cadastrada pela organização do usuário da
+  requisição (AdminCenter 0083, `GET /ia/chave`), senão o `padrao` (a chave do produto). Cache de 5 min,
+  fail-open (`LIB-51`, `ST-125`).
+- `usando_chave_da_organizacao()` e `AdminCenterService.chave_ia(organization_id, provedor)`.
+
+### Alterado
+- `track_token_usage` grava `metadata.chave_ia = 'organizacao'` quando a requisição usou a chave da
+  organização — o AdminCenter tira esse consumo da cobrança de IA.
+
 ## [1.23.1] — 2026-11-17
 
 Responsável técnico: Wesley Romualdo da Silva

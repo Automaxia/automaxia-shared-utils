@@ -6,40 +6,21 @@
 > lado servidor destes contratos vive no
 > [`admincenter-api`](../../admincenter-api/docs/SPEC.md).
 
-**Versão da lib:** **1.22.0** (`setup.py:version`).
-**Aderente ao `admincenter-api` até a migration `0061`** — `0044`
-(`execution_steps`), `0053` (`allowed_tables`), `0054` (métricas da conexão) e
+**Versão da lib:** a de `setup.py` e `automaxia_utils/__init__.py` (`__version__`) —
+os dois andam juntos; ao subir a versão, mexa nos dois. Histórico em
+[`../CHANGELOG.md`](../CHANGELOG.md) e índice no §12.
+**Aderente ao `admincenter-api` até a migration `0079`** — `0044`
+(`execution_steps`), `0053` (`allowed_tables`), `0054` (métricas da conexão),
 `0061` (produtos derivados: `product_id` do job, `incluir_filhos`, escrita em
-produto filho com a chave do pai). Com AdminCenter anterior a cada uma, o campo
-correspondente chega vazio ou a escrita é recusada no envelope.
-Última revisão: **2026-10-05** · **1.20.2** (intervalo de cron que começa no domingo,
-`LIB-44`, com teste contra o croniter); antes, no mesmo dia, a **1.20.1** (dia da semana do
-cron no `JobRunner`, `LIB-43`) **publicada** no mesmo dia (commit `e7efd42`, tag `v1.20.1`) e no pod do Forge
-(imagem `bfc6616`); antes, no mesmo dia, a **1.20.0** (entrada opcional em ferramenta,
-`LIB-40`; commit `8cdf25c`, tag `v1.20.0`). Antes, a
-1.19.0 publicada em 25/09/2026 (commit `2d3a4bf`, tag `v1.19.0`).
+produto filho com a chave do pai), `0078` (consumo de IA na organização do
+usuário) e `0079` (teto mensal de IA). Com AdminCenter anterior a cada uma, o
+campo correspondente chega vazio ou a escrita é recusada no envelope.
+Última revisão: **2026-12-07** — `chave_de_ia` (1.24.0, `LIB-51`).
 
-> ✅ Desde a 1.17.0 toda versão é publicada no dia: 1.17.0 em 21/09 (`dc30e6c`,
-> depois de seis dias só no monorepo, com o CI do `talk-api` e do `vision-api`
-> falhando em todo push — `LIB-07`), 1.18.0 em 21/09 (`c3001a6`), 1.19.0 em
-> 25/09 (`2d3a4bf`), 1.20.0 e 1.20.1 em 05/10 (`8cdf25c`, `e7efd42`).
->
-> Histórico: a 1.15.1 foi publicada em 08/09/2026 (tag `v1.15.1`, `e3c847f`). Antes disso a 1.15.1 existia só no
-> monorepo e **nenhum pod tinha a correção do envelope**, que é justamente a que
-> faz uma recusa de escrita deixar de passar por sucesso. Fechou o `LIB-06` e a
-> metade viva do `ST-31`/`OF-03`.
->
-> ⚠️ Publicar **não** é o mesmo que chegar no pod. Com `cache-from: type=gha` a
-> camada do pip congela na versão do dia em que ela nasceu, e o
-> `requirements.txt` — que é a chave do cache — não muda quando a lib muda
-> (`ST-11`/`LIB-03`). O próximo deploy de cada satélite precisa de
-> `no-cache-filters` no estágio de deps, e a conferência é
-> `automaxia_utils.__version__` **no pod**.
->
-> O `automaxia_utils.__version__` foi alinhado com o `setup.py` em 08/09/2026
-> (estava em `1.15.0` com o `setup.py` em `1.15.1`). Importa porque é esse
-> símbolo que a documentação manda conferir no pod: defasado, ele confirma uma
-> versão que não é a instalada. **Ao subir a versão, mexa nos dois arquivos.**
+> ⚠️ Publicar **não** é o mesmo que chegar no pod. A camada do pip é chaveada
+> pelo `requirements.txt`, que não muda quando a lib muda (`ST-11`/`LIB-03`);
+> a conferência é `automaxia_utils.__version__` **no pod** (o `deploy.bat`
+> confere na imagem antes do push).
 
 ---
 
@@ -57,10 +38,13 @@ faturamento.
 | **Cofre de conexões** — resolver credencial de cliente em runtime | `ConnectionResolver`, `ResolvedConnection` (+ `resolve_connection`/`get_db_*` no serviço) |
 | **Serviço do control plane** — logs, secrets, variáveis, prompts, tokens | `AdminCenterService`, `AdminCenterConfig`, `get_admin_center_service`, `AdminCenterContext`, `track_execution` |
 | **Produto em escopo** (1.19.0) — gravar telemetria e resolver IA em nome de um produto derivado | `AdminCenterService.product_scope`, `product_id=` em `log_process`/`log_step`/`agent_step`/`track_token_usage` |
-| **Jobs** — cron local + webhook/WS do painel, com cancelamento cooperativo; agenda dos produtos derivados (1.19.0); cron no padrão, como o croniter do AdminCenter (1.20.1) | `JobRunner`, `JobCancelled`, `JobRunner(produtos_filhos=True)` + `register_derivados` |
+| **Jobs** — cron local + webhook HMAC do painel (polling opcional), com cancelamento cooperativo; agenda dos produtos derivados (1.19.0); cron no padrão, como o croniter do AdminCenter (1.20.1) | `JobRunner`, `JobCancelled`, `JobRunner(produtos_filhos=True)` + `register_derivados` |
 | **Fluxos de agentes** (1.19.0) — interpretar um fluxo `formato: 1` com as ferramentas do produto; entrada opcional em ferramenta (1.20.0) | `FlowRunner`, `RegistroDeFerramentas`, `Ferramenta`, `ContextoFluxo`, `PedidoLLM`, `RespostaLLM`, `ResultadoFluxo`, `validar_fluxo`, `FluxoInvalido`, `IaNaoConfigurada`, `LimiteExcedido` |
 | **Allowlist de SQL** (1.17.0) — recusar SQL que lê tabela fora da lista da conexão | `automaxia_utils.sql_allowlist`: `verificar_sql`, `tabelas_referenciadas`, `filtrar_tabelas`, `liberada`, `TabelaNaoLiberada` |
 | **Token tracking** — contagem e custo multi-provider | `track_api_response`, `track_openai_call`, `count_tokens_smart`, `HybridTokenCounter`, `LangChainTokenCallback`, … |
+| **Rate limit** (1.21.0) — janela deslizante por pessoa ou IP, cota por grupo de rota | `RateLimitMiddleware`, `Limite` |
+| **Dono do consumo e teto de IA** (1.22.0) — consumo de IA na organização de quem usou; rota de IA recusada (402) com o teto mensal estourado | `definir_usuario_da_requisicao`, `usuario_da_requisicao`, `TetoDeIaMiddleware`, `TetoDeIaAtingido`, `AdminCenterService.situacao_consumo_ia`/`verificar_teto_ia` |
+| **Chave de IA da organização** (1.24.0) — a chave do provedor cadastrada pela organização de quem usa, senão a do produto; consumo marcado para sair da cobrança | `chave_de_ia`, `usando_chave_da_organizacao`, `AdminCenterService.chave_ia` |
 | **Migrations** — `alembic upgrade` com retry no lifespan | `run_migrations` |
 
 **Regra que organiza tudo:** *falha de rede nunca derruba o produto consumidor.*
@@ -82,12 +66,16 @@ são **fail-closed** desde a 1.10.0 — ver §9.4.
 | RF-06 | Ler variáveis de ambiente, secrets e prompts do AdminCenter |
 | RF-07 | Enviar logs (aplicação/execução/processo) em lote assíncrono |
 | RF-08 | Contabilizar tokens e custo por produto, agente e prompt |
-| RF-09 | Executar jobs agendados pelo painel (cron local, webhook HMAC, WebSocket), disparando nos **mesmos** horários que o AdminCenter mostra no `next_run_at` — cron padrão de 5 campos, 0/7 = domingo (1.20.1) |
+| RF-09 | Executar jobs agendados pelo painel (cron local, webhook HMAC, polling opcional), disparando nos **mesmos** horários que o AdminCenter mostra no `next_run_at` — cron padrão de 5 campos, 0/7 = domingo (1.20.1) |
 | RF-10 | Aplicar migrations do produto no startup com retry tolerante a banco indisponível |
 | RF-11 | Recusar, antes do banco, SQL que lê objeto fora da `allowed_tables` da conexão (1.17.0) |
 | RF-12 | Gravar telemetria e resolver agente/prompt/modelo em nome de um produto derivado, com a chave do pai (1.19.0) |
 | RF-13 | Atender a agenda dos produtos derivados que o satélite hospeda (1.19.0) |
 | RF-14 | Interpretar um fluxo de agentes (`formato: 1`) com IA só do AdminCenter, ferramenta de efeito inerte em teste e cada nó como `agent_step` (1.19.0) |
+| RF-15 | Limitar requisições por pessoa (JWT conferido) ou IP, com cota por grupo de rota, sem derrubar o produto se o limitador falhar (1.21.0; identidade sem `X-API-Key` desde a 1.23.1) |
+| RF-16 | Mandar no tracking de IA o usuário da requisição, para o consumo cair na organização de quem usou (1.22.0) |
+| RF-17 | Recusar rota de IA e nó de agente quando o teto mensal de IA da organização estourou, fail-open e com cache de 60 s (1.22.0) |
+| RF-18 | Um run de job = uma linha: o `log_process` do próprio job dentro do handler vai no `/finish` do run (1.23.0) |
 
 | # | Requisito não-funcional |
 |---|---|
@@ -105,7 +93,7 @@ automaxia_utils/
 ├── __init__.py             # API pública (imports protegidos por try/except)
 ├── admin_center/
 │   ├── service.py          # AdminCenterService
-│   ├── jobs.py             # JobRunner (APScheduler + listener HTTP + WS)
+│   ├── jobs.py             # JobRunner (APScheduler + listener HTTP HMAC + polling opcional)
 │   ├── connections.py      # ResolvedConnection + ConnectionResolver (+ BigQuery)
 │   ├── usuario.py          # usuário da requisição — dono do consumo de IA (1.22.0)
 │   └── teto_ia.py          # TetoDeIaAtingido + cache do teto (1.22.0)
@@ -121,19 +109,20 @@ automaxia_utils/
 │   └── runner.py           # FlowRunner, RegistroDeFerramentas, validar_fluxo (1.19.0)
 ├── sql_allowlist.py        # verificar_sql contra allowed_tables (1.17.0)
 ├── rate_limit.py           # RateLimitMiddleware + Limite (1.21.0), TetoDeIaMiddleware (1.22.0)
-└── config/settings.py
+└── config/settings.py      # vazio (placeholder)
 ```
 
 ### 3.1 Imports opcionais — a razão dos `try/except`
 
-`__init__.py` protege dois blocos:
+`__init__.py` protege três blocos:
 
 - **`migrations`** — `alembic` só é dependência de quem tem banco próprio. RPAs e
   clientes puros não instalam.
 - **`auth`** — depende de **FastAPI**, que só faz sentido em quem expõe HTTP.
+- **`rate_limit`** (1.21.0) — depende de **Starlette**.
 
 Sem os guards, o import do pacote inteiro quebraria num RPA sem FastAPI.
-`__all__` é montado condicionalmente (`_AUTH_AVAILABLE` / `_MIGRATIONS_AVAILABLE`).
+`__all__` é montado condicionalmente (`_AUTH_AVAILABLE` / `_MIGRATIONS_AVAILABLE` / `_RATE_LIMIT_AVAILABLE`).
 
 > ⚠️ Efeito colateral a conhecer: se o FastAPI estiver instalado mas o módulo
 > `auth` tiver um erro de import legítimo, o sintoma é `ImportError: cannot
@@ -183,8 +172,12 @@ RateLimitMiddleware, Limite, TetoDeIaMiddleware
 TetoDeIaAtingido, definir_usuario_da_requisicao, usuario_da_requisicao
 # + AdminCenterService.situacao_consumo_ia() / .verificar_teto_ia()
 
+# Chave de IA da organização (1.24.0)
+chave_de_ia, usando_chave_da_organizacao
+# + AdminCenterService.chave_ia(organization_id, provedor)
+
 # Auth (opcional — requer FastAPI)
-AdminCenterAuth, AdminCenterAuthConfig, AuthenticatedUser
+AdminCenterAuth, AdminCenterAuthConfig
 get_authenticated_user (alias de get_current_user), require_product_access
 login_via_admincenter
 has_permission, has_any_permission, enrich_user_with_permissions      # 1.11.0+
@@ -193,7 +186,10 @@ require_permission, require_any_permission, invalidate_permission_cache
 
 Fora da raiz, por import do submódulo: `automaxia_utils.sql_allowlist`
 (1.17.0 — `verificar_sql`, `tabelas_referenciadas`, `filtrar_tabelas`,
-`liberada`, `normalizar_allowlist`, `TabelaNaoLiberada`, `DIALETOS_SQLGLOT`).
+`liberada`, `normalizar_allowlist`, `TabelaNaoLiberada`, `DIALETOS_SQLGLOT`),
+`automaxia_utils.auth` (`AuthenticatedUser`, `configure_auth`, `get_current_user`),
+`automaxia_utils.rate_limit.ISENTOS_PADRAO` e
+`automaxia_utils.admin_center.jobs.gatilho_cron`.
 
 Submódulos privados não têm garantia de estabilidade entre versões.
 
@@ -221,17 +217,19 @@ explícito no `.env` **vence** o escopo da chave.
 
 | Método | Endpoint | Modo |
 |---|---|---|
-| `get_variable(environment_id?)` | `GET /environment/{env}/variables` | sync, cache |
-| `get_secret(name)` | `GET /secret?name=` | sync |
+| `get_variable(environment_id?)` | `GET /environment/{env}/variables` | sync, sem cache |
+| `get_secret(name)` | `GET /secret/decrypt?secret_id=` | sync, sem cache |
 | `resolve_connection(alias=, connection_id=, force_refresh=)` | `GET /database-connection/resolve` | sync, cache TTL |
 | `get_db_connection` / `get_db_engine` / `get_db_session` / `get_bigquery_client` | (via `/resolve`) | sync, lazy import |
 | `invalidate_connection_cache(alias?)` | — | local |
-| `get_prompt(slug)` · `get_prompt_by_id(id)` · `get_prompts(...)` | `GET /prompt*` | sync, cache |
-| `get_effective_prompt(agent_slug, product_id?)` | `GET /prompt/effective-prompt` | sync |
+| `get_prompt(slug)` · `get_prompt_by_id(id)` · `get_prompts(...)` | `GET /prompt/{slug}` · `/prompt/consulta_id` · `/prompt/listar` | sync, sem cache |
+| `get_effective_prompt(agent_slug, product_id?)` | `GET /product/{product_id}/agent/{slug}/effective-prompt` | sync, sem cache (o modelo resolvido para o tracking tem cache próprio) |
+| `situacao_consumo_ia(organization_id?, product_id?)` · `verificar_teto_ia(...)` (1.22.0) | `GET /billing/consumo-ia/situacao` | sync, cache 60 s; `verificar_teto_ia` levanta `TetoDeIaAtingido` |
+| `chave_ia(organization_id, provedor="openai")` (1.24.0) | `GET /ia/chave` | sync, cache 5 min (inclusive o `None`); fail-open → `None` |
 | `list_allowed_agents(jwt, product_id?)` · `is_agent_allowed` · `list_allowed_connection_ids` · `is_connection_allowed` | RBAC por perfil (`role_agents`/`role_connections`, com o **JWT do usuário**) | sync, cache |
 | `resolve_agent_id(agent_slug, product_id?)` | (cache do effective-prompt) | sync |
 | `product_scope(product_id)` (1.19.0) | — | context manager, `ContextVar` |
-| `log_prompt_usage(...)` | `POST /prompt-usage-log` | fila |
+| `log_prompt_usage(...)` | `POST /prompt/{id}/log-usage` | fila |
 | `log_application(...)` · `log_execution(...)` · `log_process(..., product_id?)` | `POST /logs/*` | fila |
 | `agent_step(agent_slug, label=, product_id?)` · `execution_scope()` · `log_step(..., product_id?)` | `POST /logs/step` | fila, **em lote, um POST por produto** (1.19.0) |
 | `get_application_logs(...)` | `GET /logs/application` | sync |
@@ -395,9 +393,10 @@ runner.report_progress(30, "Baixando…")
 runner.raise_if_cancelled()              # em loops longos
 ```
 
-- **Canais:** WebSocket `/agent/job/ws` (principal) · listener HTTP local
-  `:8001 POST /control` com HMAC-SHA256 · polling `GET /agent/job` **opt-in**
-  (`start(with_polling=True)`) para ambientes sem ingresso.
+- **Canais:** listener HTTP local `:8001 POST /control` com HMAC-SHA256
+  (`X-AdminCenter-Signature`; `GET /control/health` responde) é o principal ·
+  polling `GET /agent/job` a cada 60 s, **opt-in** (`start(with_polling=True)`),
+  para ambientes sem ingresso. Não há WebSocket.
 - **APScheduler local** mantém o cron rodando mesmo com o AdminCenter fora.
   Job sem `cron_expression` é manual-only (não entra no scheduler).
 - **Lifecycle:** `POST /agent/job/{id}/run` → `PATCH …/progress` → `POST …/finish`.
@@ -486,9 +485,12 @@ de agente — o excedente é cortado com a marca `[... cortado: N caracteres]`) 
 
 ### 9.1 Modos
 
-- **LOCAL** — HS256 com a `SECRET_KEY` compartilhada. Sem ida ao AdminCenter por
-  request. É o modo usado no Studio.
-- **REMOTE** — valida chamando o AdminCenter.
+- **LOCAL** (`AUTH_LOCAL_VALIDATION=true`, padrão) — HS256 com a `SECRET_KEY`
+  compartilhada. Sem ida ao AdminCenter por request. É o modo usado no Studio.
+- **REMOTE** (`AUTH_LOCAL_VALIDATION=false`) — valida chamando o AdminCenter.
+
+Token válido marca o usuário e a organização da requisição num `ContextVar`
+(1.22.0) — é dele que o `track_token_usage` tira o dono do consumo.
 
 ### 9.2 O `sub` do AdminCenter é o E-MAIL
 
@@ -528,6 +530,7 @@ o lifespan dos backends.
 
 | Env | Default | Papel |
 |---|---|---|
+| `ALEMBIC_AUTO_UPGRADE` | `true` | `false` pula as migrations (testes) |
 | `ALEMBIC_CONFIG_PATH` | `alembic.ini` | caminho do ini |
 | `ALEMBIC_RETRY_MAX` | 30 | tentativas |
 | `ALEMBIC_RETRY_DELAY` | 2 | segundos entre tentativas |
@@ -563,8 +566,10 @@ PRODUCT_HEARTBEAT_INTERVAL_SECONDS=60
 ADMIN_CENTER_JOBS_WEBHOOK_PORT=8001
 ADMIN_CENTER_JOBS_WEBHOOK_SECRET=<products.webhook_secret>
 
-# Auth
-ADMIN_CENTER_AUTH_SECRET=<mesma SECRET_KEY do AdminCenter>
+# Auth (o rate limit lê as mesmas SECRET_KEY/ALGORITHM)
+SECRET_KEY=<mesma do AdminCenter>   # cai para JWT_SECRET_KEY
+ALGORITHM=HS256
+AUTH_LOCAL_VALIDATION=true
 AUTH_CACHE_TTL=300
 AUTH_PRODUCT_GATE_FAIL_OPEN=false  # só para destravar incidente
 
@@ -596,7 +601,8 @@ RATE_LIMIT_REDIS_URL=              # cai para REDIS_URL; sem nenhum, conta por w
 | v1.13.0 | `fastapi` e `python-jose` declarados como extras (CI da lib passa) |
 | v1.14.0 *(2026-08-26)* | Sincronização com a `infrabalance-shared-utils` 2.9.0: gate de produto voltou a funcionar (`ADMIN_CENTER_PRODUCT_SLUG`), auth em dev deixa de bater em produção, `ResolvedConnection` cobre `rest`/`arcgis`/`databricks` e os campos da migration 0042, `log_min_level`, desmembramento do `context` do log, guardas de `has_logging_identity()`, descoberta de `product_id`/`environment_id` por slug, `log_process(execution_id=…)`. Detalhes em [`../CHANGELOG.md`](../CHANGELOG.md). |
 | v1.15.0 *(2026-08-31)* | **Execução observável**: `agent_step`/`execution_scope`/`log_step` gravam a linha do tempo de dentro de uma execução (`execution_steps`, migration 0044), com o modelo EFETIVO por etapa; `log_process` ganha `agent_slug`/`area_agent_slug`/`connection_id` (migration 0043) resolvendo pelo mesmo cache do token tracking; passos vão num POST só. Detalhes em [`../CHANGELOG.md`](../CHANGELOG.md). |
-| **v1.23.1** *(atual, 2026-11-17)* | **Rate limit sem brecha**: a `X-API-Key` deixou de ser identidade do `RateLimitMiddleware` (não era validada — chave aleatória por requisição dava cota nova a cada vez); conta pelo JWT conferido ou pelo IP. Membro único no sorted set do Redis (`LIB-49`). |
+| **v1.24.0** *(2026-12-07)* | **Chave de IA da organização**: `chave_de_ia(provedor, padrao)` devolve a chave cadastrada pela organização do usuário da requisição (`GET /ia/chave`, cache de 5 min, fail-open) e marca o consumo (`metadata.chave_ia = 'organizacao'`) para sair da cobrança (`LIB-51`, `ST-125`) |
+| **v1.23.1** *(2026-11-17)* | **Rate limit sem brecha**: a `X-API-Key` deixou de ser identidade do `RateLimitMiddleware` (não era validada — chave aleatória por requisição dava cota nova a cada vez); conta pelo JWT conferido ou pelo IP. Membro único no sorted set do Redis (`LIB-49`). |
 | **v1.23.0** *(2026-11-03)* | **Um run de job = uma linha**: `log_process` do próprio job dentro do handler é absorvido no run (sem `started` órfão nem `completed` duplicado no faturamento) e a saída vai no `/finish`; horários do `log_process` em UTC com fuso (`LIB-48`). |
 | **v1.22.0** *(2026-10-27)* | **Consumo de IA na organização de quem usou** (o `track_token_usage` manda o usuário do JWT da requisição, `LIB-46`) e **teto mensal de IA** (`TetoDeIaMiddleware`, `verificar_teto_ia`, conferência no `FlowRunner`, `LIB-47`). Precisa do admincenter-api com as migrations `0078`/`0079`. |
 | **v1.21.0** *(2026-10-27)* | **Rate limit para os satélites**: `RateLimitMiddleware` + `Limite` (`automaxia_utils.rate_limit`), Redis com fallback em memória, fail-open (`LIB-45`). |
@@ -625,15 +631,16 @@ Sem PyPI. A partir da 1.14.0 o histórico canônico é o
   quebra a lib em silêncio. Mitigação proposta: header `X-Lib-Version`.
 - **`JobRunner` é single-process** — várias réplicas disparam o mesmo cron.
   Deploy do scheduler com `replicas: 1`.
-- **`get_secret` sem TTL** — só invalida em `reset_admin_center_service()`.
-- **`AdminCenterContext` chama `flush()`, não `shutdown()`** — o worker segue vivo
-  até o processo sair; em CLI efêmera atrasa o exit em até `batch_interval`.
+- **`get_secret`, `get_variable` e prompts sem cache** — cada chamada é uma ida
+  ao AdminCenter; quem chama em laço precisa guardar o valor.
 - **`AdminCenterAuth` LOCAL** assume a mesma `SECRET_KEY` em todo o ecossistema;
   rotação é big-bang (sem `kid`/JWKS).
-- **Cobertura de teste parcial** — o ciclo do `JobRunner` e o broker de conexões
-  não têm suíte própria (há só `test_jobrunner_filhos.py`, do modo
-  `produtos_filhos`, `test_connections_bigquery.py` e, desde a 1.20.2,
-  `test_gatilho_cron.py` — o cron do `JobRunner` contra o croniter).
+- **Cobertura de teste parcial** — o ciclo do `JobRunner` (webhook HMAC,
+  polling, cancelamento) e o broker de conexões não têm suíte própria; há
+  `test_jobrunner_filhos.py` (modo `produtos_filhos`), `test_gatilho_cron.py`
+  (cron contra o croniter), `test_run_sem_duplicata.py` (um run = uma linha) e
+  `test_connections_bigquery.py`. `rate_limit.py` e o teto de IA não têm teste
+  em `tests/` (`LIB-45`/`LIB-47` foram provados por script).
 - **`FlowRunner` síncrono** (ramos em threads) — em rota FastAPI, use
   `run_in_threadpool` (`LIB-39`).
 - **Instrução do nó no fim do `system`** perde para o prompt do agente (medido

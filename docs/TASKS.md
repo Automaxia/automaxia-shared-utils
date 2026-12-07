@@ -5,18 +5,12 @@
 > **Convenção de ID:** itens abertos usam `LIB-##`. Itens concluídos ficam como
 > checklist histórica, sem ID.
 
-Última revisão: **2026-11-17** · lib **1.23.1** — `LIB-49` (rate limit sem a `X-API-Key` na identidade); antes, **2026-11-03** · lib **1.23.0** — `LIB-48` (um run de job = uma linha); `LIB-46` (dono do consumo de IA) e `LIB-47` (teto mensal de IA);
-a 1.21.0 no mesmo dia (`LIB-45`, rate limit). Seções 1.19.0 a 1.22.0 no fim.
+Última revisão: **2026-12-07** — `LIB-51` (chave de IA da organização, 1.24.0).
 
-> O backlog abaixo foi escrito na 1.12.0 e continua válido — o que entrou depois
-> (1.13.0 → 1.20.1) está no [`../CHANGELOG.md`](../CHANGELOG.md), que é o
-> histórico canônico desde a 1.14.0.
->
-> Desde a 1.17.0 toda versão é publicada no dia (`LIB-07`, `LIB-33`, `LIB-38`;
-> 1.20.0 e 1.20.1 em 05/10/2026).
-> O item que resta na frente continua o **`LIB-03`** (pin + `no-cache-filters`):
-> publicar põe a versão ao alcance do build, mas não a põe no pod enquanto a
-> camada do pip continuar congelada — o `deploy.bat` já usa
+> O backlog abaixo foi escrito na 1.12.0; o que entrou depois está nas seções por
+> versão no fim e no [`../CHANGELOG.md`](../CHANGELOG.md), o histórico canônico
+> desde a 1.14.0. Toda versão desde a 1.17.0 foi publicada no dia, com tag.
+> O item que resta na frente continua o **`LIB-03`** (pin): o `deploy.bat` já usa
 > `--no-cache-filter deps,runtime` e confere a versão na imagem (26/09/2026), o
 > que falta é o pin.
 
@@ -89,10 +83,10 @@ a 1.21.0 no mesmo dia (`LIB-45`, rate limit). Seções 1.19.0 a 1.22.0 no fim.
 
 ### JobRunner
 - [x] `register(slug, handler)`, `start(block)`, `shutdown()`.
-- [x] HTTP listener `aiohttp` em `0.0.0.0:8001` com `POST /control` e
-      `GET /healthz`.
+- [x] Listener HTTP (`http.server` da biblioteca padrão) em `0.0.0.0:8001` com
+      `POST /control` e `GET /control/health`.
 - [x] Validação HMAC-SHA256 (`X-AdminCenter-Signature`) constant-time.
-- [x] Polling de 30s contra `/agent/job` com reconcile de APScheduler local.
+- [x] Polling (padrão 60 s, opt-in) contra `/agent/job` com reconcile de APScheduler local.
 - [x] Detecção de `force_run_at` (fallback de webhook).
 - [x] Lifecycle de run (start → progress → finish) integrado.
 - [x] `report_progress(percent, message, step_name)` com run-id local-thread.
@@ -174,15 +168,16 @@ a 1.21.0 no mesmo dia (`LIB-45`, rate limit). Seções 1.19.0 a 1.22.0 no fim.
         comentários/exemplos (`ST-32`) e os docs no padrão MAIÚSCULO
         (`docs/spec.md` → `docs/SPEC.md`, idem TASKS).
 - [ ] **LIB-02** — Tags Git para as versões **intermediárias**. Conferido no
-      remoto em 08/09/2026: existem `v1.8.0`, `v1.12.0` e `v1.15.1`; depois
-      vieram `v1.17.0`, `v1.18.0` e `v1.19.0` (a 1.16.0 foi junto com a 1.17.0,
-      sem tag). 1.9/1.10/1.11 e a linha 1.13–1.15.0 continuam sem tag. Já dá para pinar a
-      versão corrente; o que falta é poder pinar as antigas.
+      remoto em 03/12/2026: existem `v1.8.0`, `v1.12.0`, `v1.15.1` e todas de
+      `v1.17.0` em diante (a 1.16.0 foi junto com a 1.17.0, sem tag).
+      1.9/1.10/1.11, a linha 1.13–1.15.0 e a 1.16.0 continuam sem tag. Já dá para
+      pinar a versão corrente; o que falta é poder pinar as antigas.
 - [ ] **LIB-03** — **Pin de versão nos consumidores.** Todos instalam
       `git+…@main` sem pin (conferido em 08/09/2026 nos `requirements.txt` de
       `harvest-api`, `office-api` e irmãos); com `cache-from: type=gha` a lib
       congela na versão do dia em que a camada nasceu. Combinar `no-cache-filters`
-      no estágio de deps + `@v1.19.0` (a tag corrente) no `requirements.txt`.
+      no estágio de deps + `@v<versão corrente>` (a tag existe desde a 1.17.0) no
+      `requirements.txt`.
       **Destravado em 08/09/2026** pelo `LIB-06`: a tag existe, então agora é só
       fazer. Metade feita em 26/09/2026 pelo `deploy.bat` (filtro
       `deps,runtime` + versão da lib conferida na imagem contra a do monorepo);
@@ -205,13 +200,17 @@ a 1.21.0 no mesmo dia (`LIB-45`, rate limit). Seções 1.19.0 a 1.22.0 no fim.
 ### JobRunner
 - [ ] **LIB-11** — Suíte de testes (HMAC mismatch, polling, force_run_at, lifecycle
       completo).
-- [ ] **LIB-12** — **Retry com backoff** ao reportar `progress`/`finish` em caso de 5xx.
+- [x] **LIB-12** — **Retry com backoff** ao reportar `progress`/`finish` em caso de 5xx.
+      Conferido em 03/12/2026 (`LIB-50`): criar run, `progress` e `finish` passam pelo
+      `_make_request`, que repete 5xx e erro de conexão até `max_retries` (2) com espera
+      de 1 s e 2 s.
 - [ ] **LIB-13** — **Graceful shutdown** com timeout — esperar handlers em execução
       antes de derrubar o servidor.
 - [ ] **LIB-14** — Validar que `webhook_url` no Job recebido é resolvível (URL absoluta
       OU relativa com `base_url` do environment) — útil pra dar feedback
       antes do trigger.
-- [ ] **LIB-15** — Health check expor versão da lib (`GET /healthz` → `{ok: true,
+- [ ] **LIB-15** — Health check expor versão da lib (hoje `GET /control/health` →
+      `{"status":"ok"}`; o alvo é `{ok: true,
       service: "automaxia-utils", version: automaxia_utils.__version__}`).
 - [ ] **LIB-16** — Endpoint local `GET /jobs` (somente loopback) para debug — lista os
       handlers registrados e a config atual.
@@ -312,9 +311,6 @@ a 1.21.0 no mesmo dia (`LIB-45`, rate limit). Seções 1.19.0 a 1.22.0 no fim.
 
 ## ⚠️ Lacunas conhecidas
 
-- **`AdminCenterContext` não chama `shutdown()`** — só `flush()`. Worker
-  segue vivo até o processo sair. Em produtos efêmeros (CLIs), pode atrasar
-  exit em até `batch_interval` segundos.
 - **Sem versionamento de endpoints** — quando o `admincenter-api` mudar
   contrato, a lib quebra silenciosamente. Mitigar com header
   `X-Lib-Version` + checagem no backend.
@@ -322,9 +318,8 @@ a 1.21.0 no mesmo dia (`LIB-45`, rate limit). Seções 1.19.0 a 1.22.0 no fim.
   "replica" embutido. Em deploys com mais de uma réplica, todos disparam
   o mesmo cron simultaneamente. Solução atual: deploy de scheduler como
   Deployment com `replicas: 1`.
-- **`get_secret` cache** não tem TTL — invalida só em
-  `reset_admin_center_service()`. Útil em runs longos onde rotacionar
-  secret no painel não toma efeito até reiniciar.
+- **`get_secret`, `get_variable` e prompts sem cache** — cada chamada vai ao
+  AdminCenter (rotação de secret vale na hora; chamada em laço paga a ida toda vez).
 - **`ConnectionResolver` cache TTL = 5min** — herdado do `expires_at` do
   servidor. Em produtos com runs muito curtos, a primeira chamada paga
   round-trip; ok. Em runs longos com rotação de senha, vale chamar
@@ -439,3 +434,34 @@ a 1.21.0 no mesmo dia (`LIB-45`, rate limit). Seções 1.19.0 a 1.22.0 no fim.
       a cada vez, nos seis satélites. Saiu da identidade (JWT conferido → IP); membro do sorted set do
       Redis com sufixo aleatório. Provado por script: 120 requisições do mesmo IP, cada uma com uma
       chave nova, cota 50 → 50 passam e 70 levam 429. Publicação e deploy dos satélites no `ST-110`.
+
+### Revisão dos documentos (03/12/2026)
+
+- [x] **LIB-50** — (03/12/2026) **Revisão geral dos documentos contra o código** (lib sem mudança
+      de código desde a 1.23.1). Corrigido: **SDD** — o `JobRunner` não tem WebSocket (canal
+      principal é o webhook HMAC em `:8001/control`, polling opcional de 60 s; dependência lazy só
+      `apscheduler`); o JWT não renova proativamente nem tem `_token_lock` (renova uma vez no 401,
+      circuit breaker quando o 401 persiste); singleton em `_instance_lock`; tabela de estado do §3
+      com usuário da requisição, cache do teto de IA, contagem do rate limit, cache RBAC e negativa
+      de 300 s; imports entre módulos (auth → `usuario`, `TetoDeIaMiddleware` → `service`); rotas
+      reais no risco "contrato sem versão"; cabeçalho sem a cadeia de versões. **SPEC** — versão
+      apontando para `setup.py`/`__init__.py` (dizia 1.22.0); aderência até a migration `0079`;
+      capacidades e RF-15…RF-18 de rate limit, dono do consumo, teto de IA e um run = uma linha;
+      `AuthenticatedUser` fora da raiz; rotas reais de `get_secret` (`/secret/decrypt`),
+      `get_effective_prompt` (`/product/{id}/agent/{slug}/effective-prompt`) e `log_prompt_usage`
+      (`/prompt/{id}/log-usage`) e "sem cache" em variáveis, secrets e prompts; canais do
+      `JobRunner`; `AUTH_LOCAL_VALIDATION`/`SECRET_KEY` no lugar do inexistente
+      `ADMIN_CENTER_AUTH_SECRET`; `ALEMBIC_AUTO_UPGRADE`; lacunas falsas do `AdminCenterContext`
+      (chama `shutdown()`) e do `get_secret` (não tem cache). **TASKS** — listener é `http.server`
+      com `GET /control/health` (não `aiohttp`/`/healthz`), polling de 60 s, tags conferidas no
+      remoto (`LIB-02`), pin sem a tag velha (`LIB-03`), `LIB-12` fechado (já coberto pelo
+      `_make_request`).
+
+### Chave de IA da organização (07/12/2026)
+
+- [x] **LIB-51** — (07/12/2026, **1.24.0**, `ST-125`) `chave_de_ia(provedor, padrao)` +
+      `usando_chave_da_organizacao()` (`admin_center/chave_ia.py`) e `AdminCenterService.chave_ia` contra o
+      `GET /ia/chave` do AdminCenter (0083); o `track_token_usage` grava `metadata.chave_ia = 'organizacao'`
+      quando a requisição usou a chave da organização. Provado com a api-key do Talk contra o AdminCenter
+      local: organização com chave → a chave dela e a marca; sem chave, não vinculada ao produto e sem
+      usuário → o `padrao`, sem marca.

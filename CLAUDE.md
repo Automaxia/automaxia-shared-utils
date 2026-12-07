@@ -31,7 +31,7 @@ e fornecer infraestrutura compartilhada:
   entra no catálogo do AdminCenter.
 - **Migrations**: `run_migrations` (alembic com retry) para o lifespan.
 
-Versão atual: **1.23.1** (em `setup.py` e `automaxia_utils/__init__.py` — mexa nos dois) — histórico em [CHANGELOG.md](CHANGELOG.md).
+Versão atual: **1.24.0** (em `setup.py` e `automaxia_utils/__init__.py` — mexa nos dois) — histórico em [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -66,7 +66,7 @@ pip install "automaxia-utils[dev]"          # pytest, black, flake8, mypy, twine
 ```
 automaxia-shared-utils/
 ├── README.md                       # ~500 linhas com quickstart + exemplos
-├── setup.py                        # versão 1.23.1 (igual ao __version__ do __init__.py)
+├── setup.py                        # versão 1.24.0 (igual ao __version__ do __init__.py)
 ├── requirements.txt
 ├── automaxia_utils/
 │   ├── __init__.py                 # API pública re-exportada
@@ -76,7 +76,8 @@ automaxia-shared-utils/
 │   │   ├── jobs.py                 # JobRunner (APScheduler + webhook server)
 │   │   ├── connections.py          # ResolvedConnection + ConnectionResolver (broker DB)
 │   │   ├── usuario.py              # usuário da requisição = dono do consumo de IA (1.22.0)
-│   │   └── teto_ia.py              # TetoDeIaAtingido + cache da situação do teto (1.22.0)
+│   │   ├── teto_ia.py              # TetoDeIaAtingido + cache da situação do teto (1.22.0)
+│   │   └── chave_ia.py             # chave_de_ia: chave de IA da organização de quem usa (1.24.0)
 │   ├── auth/
 │   │   ├── __init__.py
 │   │   └── middleware.py           # AdminCenterAuth, get_current_user, …
@@ -162,8 +163,9 @@ quantidade enviada em `output_data` (`enviados` | `sent` | `messages_sent`).
 ### 5.3 Auth: API key → JWT
 
 A lib só envia API key crua para `POST /auth/gerar-token/api-key`. Demais
-chamadas usam o JWT obtido (validade 1h, renovado automaticamente em 401
-ou ~5min antes da expiração). O claim `mode` (test|live) é derivado do
+chamadas usam o JWT obtido (validade definida pelo AdminCenter); ele é renovado **uma vez** quando chega
+um 401 — não há renovação antecipada. 401 que persiste depois de renovar pausa os envios com espera
+crescente (até 5 min). O claim `mode` (test|live) é derivado do
 prefix da API key (`sk_test_*` / `sk_live_*`).
 
 ### 5.4 Hierarquia de contagem de tokens
@@ -222,8 +224,9 @@ dessas deps — daí o extra opcional `[database]`.
 
 ### 5.7 JobRunner
 
-- **WebSocket `/api/agent/job/ws` é o canal principal**; o HTTP listener
-  (`POST /control` em `0.0.0.0:8001`, HMAC-SHA256) é o caminho de webhook.
+- **O canal é o webhook**: o HTTP listener `POST /control` em `0.0.0.0:8001`
+  (`ADMIN_CENTER_JOBS_WEBHOOK_PORT`, HMAC-SHA256) recebe o "rodar agora" e o cancelamento.
+  O `JobRunner` não usa WebSocket.
 - **Polling é opt-in desde a 1.7.0** (`start(with_polling=True)`) — use só
   quando o agente não puder expor ingresso (NAT/firewall).
 - APScheduler local: roda crons mesmo se AdminCenter cair (resiliência).
